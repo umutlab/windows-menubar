@@ -179,16 +179,16 @@ public class WeatherService
         string url = $"https://api.open-meteo.com/v1/forecast" +
                      $"?latitude={lat.ToString(CultureInfo.InvariantCulture)}" +
                      $"&longitude={lon.ToString(CultureInfo.InvariantCulture)}" +
-                     $"&current_weather=true";
+                     $"&current=temperature_2m,weather_code";
 
         var json = await _http.GetStringAsync(url);
         var data = JsonSerializer.Deserialize<JsonElement>(json);
 
-        if (!data.TryGetProperty("current_weather", out var cw))
+        if (!data.TryGetProperty("current", out var cw))
             return new WeatherResult { Condition = "?", Tooltip = city };
 
-        double temp = cw.GetProperty("temperature").GetDouble();
-        int code    = cw.GetProperty("weathercode").GetInt32();
+        double temp = cw.GetProperty("temperature_2m").GetDouble();
+        int code    = cw.GetProperty("weather_code").GetInt32();
 
         return new WeatherResult
         {

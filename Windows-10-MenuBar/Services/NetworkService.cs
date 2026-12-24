@@ -98,13 +98,16 @@ public class NetworkService
     private static NetworkState ReadBasicState()
     {
         bool hasNet = NetworkInterface.GetIsNetworkAvailable();
+        // Bağlı ağın adı, taramadan farklı olarak konum izni istemez
+        var profile = hasNet ? Windows.Networking.Connectivity.NetworkInformation.GetInternetConnectionProfile() : null;
+        string? ssid = profile is { IsWlanConnectionProfile: true } ? ConnectedSsid(profile) : null;
         bool isWifi = hasNet && NetworkInterface.GetAllNetworkInterfaces().Any(n =>
             n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 && n.OperationalStatus == OperationalStatus.Up);
         return new NetworkState
         {
             IsWifiConnected = isWifi,
             IsEthernet      = hasNet && !isWifi,
-            NetworkName     = !hasNet ? "Bağlantı Yok" : isWifi ? "Wi-Fi (liste için konum izni gerekli)" : "Ethernet",
+            NetworkName     = !hasNet ? "Bağlantı Yok" : isWifi ? $"{(string.IsNullOrEmpty(ssid) ? "Wi-Fi" : ssid)} (liste için konum izni gerekli)" : "Ethernet",
             Icon            = !hasNet ? SymbolRegular.Globe24 : isWifi ? SymbolRegular.Wifi424 : SymbolRegular.Desktop24,
         };
     }

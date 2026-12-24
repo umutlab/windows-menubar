@@ -5,44 +5,56 @@ namespace Windows_10_MenuBar.Interop;
 
 public static class NativeMethods
 {
-    private const byte VK_LWIN = 0x5B;
-    private const byte VK_TAB = 0x09;
-    private const uint KEYEVENTF_KEYUP = 0x0002;
+    private const ushort VK_LWIN = 0x5B;
+    private const ushort VK_TAB  = 0x09;
+    private const ushort VK_D    = 0x44;
 
-    [DllImport("user32.dll")]
-    private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
-
-    /// <summary>Simulates Win+Tab to open Task View / virtual desktops</summary>
-    public static void SimulateWinTab()
-    {
-        keybd_event(VK_LWIN, 0, 0, UIntPtr.Zero);
-        keybd_event(VK_TAB,  0, 0, UIntPtr.Zero);
-        keybd_event(VK_TAB,  0, KEYEVENTF_KEYUP, UIntPtr.Zero);
-        keybd_event(VK_LWIN, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
-    }
+    /// <summary>Win+Tab: Görev Görünümü ve sanal masaüstleri.</summary>
+    public static void SimulateWinTab() => PressKeys(VK_LWIN, VK_TAB);
 
     /// <summary>Başlat menüsünü açar (Win tuşu); görev çubuğu gizliyken de çalışır.</summary>
-    public static void OpenStartMenu()
+    public static void OpenStartMenu() => PressKeys(VK_LWIN);
+
+    /// <summary>Win+D: tüm pencereleri küçültür, tekrar çağrılınca geri getirir.</summary>
+    public static void MinimizeAll() => PressKeys(VK_LWIN, VK_D);
+
+    /// <summary>Tuşlara sırayla basar, ters sırayla bırakır. Tek çağrı: araya başka girdi karışmaz.</summary>
+    private static void PressKeys(params ushort[] keys)
     {
-        keybd_event(VK_LWIN, 0, 0, UIntPtr.Zero);
-        keybd_event(VK_LWIN, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+        var inputs = keys.Select(k => KeyInput(k, 0))
+            .Concat(keys.Reverse().Select(k => KeyInput(k, KEYEVENTF_KEYUP)))
+            .ToArray();
+        SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
     }
 
-    // ── Minimize All ─────────────────────────────────────────────────────────
-
-    private const byte VK_D   = 0x44;
-
-    /// <summary>
-    /// Tüm pencereleri minimize eder — Win+D simüle eder.
-    /// Tekrar çağrılırsa pencereleri geri getirir (toggle davranışı).
-    /// </summary>
-    public static void MinimizeAll()
+    private static INPUT KeyInput(ushort key, uint flags) => new()
     {
-        keybd_event(VK_LWIN, 0, 0,              UIntPtr.Zero);
-        keybd_event(VK_D,    0, 0,              UIntPtr.Zero);
-        keybd_event(VK_D,    0, KEYEVENTF_KEYUP, UIntPtr.Zero);
-        keybd_event(VK_LWIN, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+        type = INPUT_KEYBOARD,
+        data = new INPUTUNION { keyboard = new KEYBDINPUT { wVk = key, dwFlags = flags } },
+    };
+
+    private const uint INPUT_KEYBOARD = 1;
+    private const uint KEYEVENTF_KEYUP = 0x0002;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern uint SendInput(uint count, INPUT[] inputs, int size);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct INPUT { public uint type; public INPUTUNION data; }
+
+    // Boyut en büyük üyeye (fare) göre olmalı; yoksa SendInput çağrıyı reddeder
+    [StructLayout(LayoutKind.Explicit)]
+    private struct INPUTUNION
+    {
+        [FieldOffset(0)] public MOUSEINPUT mouse;
+        [FieldOffset(0)] public KEYBDINPUT keyboard;
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MOUSEINPUT { public int dx, dy; public uint mouseData, dwFlags, time; public UIntPtr dwExtraInfo; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KEYBDINPUT { public ushort wVk, wScan; public uint dwFlags, time; public UIntPtr dwExtraInfo; }
 
     // ── Fullscreen detection ─────────────────────────────────────────────────
 

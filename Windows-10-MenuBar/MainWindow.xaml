@@ -219,7 +219,7 @@
         <Grid.ContextMenu>
             <ContextMenu Background="#E6202020" Foreground="White" BorderThickness="1" BorderBrush="#33FFFFFF">
                 <MenuItem Header="⚙ Ayarlar" Click="OpenSettings_Click"/>
-                <MenuItem Header="Windows görev çubuğunu gizle" IsCheckable="True"
+                <MenuItem Header="Görev çubuğunu otomatik gizle" IsCheckable="True"
                           IsChecked="{Binding Settings.HideTaskbar, Mode=TwoWay}" Click="HideTaskbar_Changed"/>
                 <MenuItem Header="Çıkış" Click="BtnClose_Click" Foreground="#FF5555"/>
             </ContextMenu>
@@ -415,8 +415,8 @@
                         <Grid Margin="0,0,0,18">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel>
-                                <TextBlock Text="Windows Görev Çubuğunu Gizle" Style="{StaticResource RowLabel}"/>
-                                <TextBlock Text="Bar açıkken gizlenir, uygulama kapanınca geri gelir"
+                                <TextBlock Text="Görev Çubuğunu Otomatik Gizle" Style="{StaticResource RowLabel}"/>
+                                <TextBlock Text="Bar açıkken aşağı kayar, fareyi ekranın altına götürünce görünür"
                                            FontSize="10" Foreground="#555" Margin="0,2,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
                             <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding Settings.HideTaskbar, Mode=TwoWay}"
@@ -1403,11 +1403,11 @@
                                                         <Setter Property="Foreground" Value="#C0CEFF"/>
                                                         <Setter Property="FontWeight" Value="Normal"/>
                                                         <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsCurrentMonth}" Value="False">
-                                                                <Setter Property="Foreground" Value="#40607090"/>
-                                                            </DataTrigger>
                                                             <DataTrigger Binding="{Binding IsWeekend}" Value="True">
                                                                 <Setter Property="Foreground" Value="#FF8080"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsCurrentMonth}" Value="False">
+                                                                <Setter Property="Foreground" Value="#40607090"/>
                                                             </DataTrigger>
                                                             <DataTrigger Binding="{Binding IsSpecialDay}" Value="True">
                                                                 <Setter Property="Foreground" Value="#FF7070"/>

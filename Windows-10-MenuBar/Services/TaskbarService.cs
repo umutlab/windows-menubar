@@ -10,10 +10,9 @@ using Windows_10_MenuBar.Interop;
 namespace Windows_10_MenuBar.Services;
 
 /// <summary>
-/// Windows görev çubuğunu gizler ve uygulama nasıl kapanırsa kapansın eski haline getirir.
-///
-/// Pencereyi gizlemek tek başına yetmez: ayırdığı alan boş kalır. Bu yüzden görev çubuğu ayrıca
-/// "otomatik gizle" durumuna alınır; kullanıcının asıl tercihi dosyada saklanıp geri yüklenir.
+/// Uygulama açıkken Windows'un "Görev çubuğunu otomatik olarak gizle" ayarını açar; çubuk aşağı kayar,
+/// fare ekranın altına götürülünce görünür. Kullanıcının asıl tercihi dosyada saklanır ve uygulama
+/// nasıl kapanırsa kapansın geri yüklenir.
 /// </summary>
 public static class TaskbarService
 {
@@ -22,7 +21,6 @@ public static class TaskbarService
     private const int ABM_GETSTATE = 0x4;
     private const int ABM_SETSTATE = 0xA;
     private const int ABS_AUTOHIDE = 0x1;
-    private const int SW_HIDE = 0;
     private const int SW_SHOWNA = 8;
 
     private static readonly string StateFile = Path.Combine(
@@ -54,12 +52,11 @@ public static class TaskbarService
         {
             // Asıl durum yazılamadıysa dokunma; yoksa geri yüklenemez
             if (!SaveOriginalState()) return;
+            // 2.2.0 pencereyi tamamen gizliyordu; o sürümden gizli kalmışsa göster
+            foreach (IntPtr window in TaskbarWindows()) ShowWindow(window, SW_SHOWNA);
             SetState(taskbar, GetState() | ABS_AUTOHIDE);
             _handledTaskbar = taskbar;
         }
-
-        foreach (IntPtr window in TaskbarWindows())
-            if (IsWindowVisible(window)) ShowWindow(window, SW_HIDE);
     }
 
     /// <summary>Görev çubuğunu ve kullanıcının asıl ayarını geri getirir. Gizlenmemişse etkisizdir.</summary>
@@ -147,7 +144,7 @@ public static class TaskbarService
         catch (System.ComponentModel.Win32Exception ex)
         {
             Log.Error("görev çubuğu bekçisi", ex);
-            SettingsService.Current.HideTaskbar = false; // saniyede dört kez yeniden deneme
+            SettingsService.Current.HideTaskbar = false; // her saniye yeniden deneme
             return false;
         }
     }
@@ -189,9 +186,6 @@ public static class TaskbarService
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string? title);
-
-    [DllImport("user32.dll")]
-    private static extern bool IsWindowVisible(IntPtr window);
 
     [DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr window, int command);

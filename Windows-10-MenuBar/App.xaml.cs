@@ -100,8 +100,8 @@ public partial class App : System.Windows.Application
             TrayIcon.SyncVisibility(isVisible);
         };
 
-        // Explorer görev çubuğunu kendiliğinden geri getirebilir (Win tuşu, bildirim, yeniden başlama)
-        _taskbarTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        // Explorer yeniden başlarsa ayar yeni görev çubuğuna da uygulanır; bekçi kapanırsa yenilenir
+        _taskbarTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _taskbarTimer.Tick += (_, _) => UpdateTaskbar();
         _taskbarTimer.Start();
         UpdateTaskbar();
