@@ -205,7 +205,9 @@ public class WeatherService
         3          => SymbolRegular.WeatherCloudy24,
         >= 45 and <= 48 => SymbolRegular.WeatherFog24,
         >= 51 and <= 67 => SymbolRegular.WeatherRainShowersDay24,
-        >= 71 and <= 82 => SymbolRegular.WeatherSnowflake24,
+        >= 71 and <= 77 => SymbolRegular.WeatherSnowflake24,
+        >= 80 and <= 82 => SymbolRegular.WeatherRainShowersDay24, // sağanak yağmur
+        85 or 86   => SymbolRegular.WeatherSnowflake24,           // kar sağanağı
         >= 95      => SymbolRegular.WeatherThunderstorm24,
         _          => SymbolRegular.WeatherSunny24,
     };

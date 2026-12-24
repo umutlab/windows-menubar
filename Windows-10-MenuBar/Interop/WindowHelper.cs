@@ -82,7 +82,7 @@ public static class WindowHelper
             GetWindowThreadProcessId(handle, out uint pid);
             if (pid > 0)
             {
-                var process = Process.GetProcessById((int)pid);
+                using var process = Process.GetProcessById((int)pid);
                 string procName = process.ProcessName;
 
                 // Skip if it's our own process

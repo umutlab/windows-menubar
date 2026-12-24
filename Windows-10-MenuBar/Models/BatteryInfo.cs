@@ -8,5 +8,6 @@ public partial class BatteryInfo : ObservableObject
     [ObservableProperty] private bool _hasBattery;
     [ObservableProperty] private int _level = 100;
     [ObservableProperty] private bool _isCharging;
+    public bool IsLow => HasBattery && !IsCharging && Level <= 10;
     [ObservableProperty] private SymbolRegular _icon = SymbolRegular.Battery1024;
 }

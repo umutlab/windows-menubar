@@ -15,7 +15,7 @@ namespace Windows_10_MenuBar.Services;
 
 public class DynamicThemeService : IDisposable
 {
-    private readonly Dictionary<string, string> _appColorCache = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _appColorCache = new();
     private readonly DispatcherTimer _colorTimer;
     private string _lastActiveWindow = "";
     private string _currentThemeColor = "#1A1A1A";
@@ -28,7 +28,7 @@ public class DynamicThemeService : IDisposable
         // Browsers
         ["chrome"] = "#4285F4",
         ["firefox"] = "#FF7139", 
-        ["edge"] = "#0078D4",
+        ["msedge"] = "#0078D4",
         ["opera"] = "#FF1B2D",
         ["brave"] = "#FB542B",
         
@@ -71,6 +71,8 @@ public class DynamicThemeService : IDisposable
         ["taskmgr"] = "#2D2D30"       // Task Manager
     };
 
+    private static readonly string OwnProcessName = Path.GetFileNameWithoutExtension(Environment.ProcessPath) ?? "";
+
     public event Action<string>? ThemeColorChanged;
 
     public DynamicThemeService()
@@ -85,8 +87,10 @@ public class DynamicThemeService : IDisposable
 
     public void Start()
     {
-        if (!_colorTimer.IsEnabled)
-            _colorTimer.Start();
+        if (_colorTimer.IsEnabled) return;
+        // Kapatıp açınca aynı uygulamanın rengi yeniden uygulansın
+        _lastActiveWindow = _currentThemeColor = "";
+        _colorTimer.Start();
     }
 
     public void Stop()
@@ -108,7 +112,8 @@ public class DynamicThemeService : IDisposable
             {
                 string activeWindow = GetActiveWindowProcessName();
                 
-                if (activeWindow != _lastActiveWindow && !string.IsNullOrEmpty(activeWindow))
+                if (activeWindow != _lastActiveWindow && !string.IsNullOrEmpty(activeWindow)
+                    && activeWindow != OwnProcessName) // bar'a tıklamak rengi değiştirmesin
                 {
                     _lastActiveWindow = activeWindow;
                     string color = await GetColorForApp(activeWindow);
@@ -297,8 +302,9 @@ public class DynamicThemeService : IDisposable
                 var processes = Process.GetProcessesByName(processName);
                 if (processes.Length == 0) return "#1A1A1A";
                 
-                var process = processes[0];
-                string? exePath = process.MainModule?.FileName;
+                string? exePath;
+                try { exePath = processes[0].MainModule?.FileName; }
+                finally { foreach (var p in processes) p.Dispose(); }
                 
                 if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath))
                     return "#1A1A1A";

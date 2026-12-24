@@ -84,7 +84,9 @@ public partial class BarViewModel : ObservableObject, IDisposable
     [ObservableProperty] private BarSettings _settings = SettingsService.Current;
     [ObservableProperty] private string _barBackground = SettingsService.Current.BarColor;
     [ObservableProperty] private double _barOpacity    = SettingsService.Current.BarOpacity;
-    [ObservableProperty] private string _foregroundColor = "#FFFFFF";
+    [ObservableProperty] private string _foregroundColor = BarTheme.TextColorFor(SettingsService.Current.BarColor);
+
+    partial void OnBarBackgroundChanged(string value) => ForegroundColor = BarTheme.TextColorFor(value);
 
     // ── Notifications ─────────────────────────────────────────────────────────
     // Sadece flash — sayaç gösterilmiyor
@@ -164,9 +166,7 @@ public partial class BarViewModel : ObservableObject, IDisposable
                 WeatherIcon      = result.Icon;
             }, DispatcherPriority.Background), ct);
 
-        var (brightness, hasControl) = _hardware.GetBrightness();
-        BrightnessLevel      = brightness;
-        HasBrightnessControl = hasControl;
+        _ = LoadBrightnessAsync();
 
         _ = DetectWallpaperColorAsync();
 
@@ -201,7 +201,7 @@ public partial class BarViewModel : ObservableObject, IDisposable
 
     // ── Clock ─────────────────────────────────────────────────────────────────
 
-    private int _lastMinute = -1;  // Son güncellenen dakika
+    private DateTime _lastMinute;  // Son güncellenen dakika (tarihle birlikte: uykudan dönüşte gün değişmiş olabilir)
 
     private void UpdateTime()
     {
@@ -209,9 +209,10 @@ public partial class BarViewModel : ObservableObject, IDisposable
         
         // Sadece dakika değiştiğinde UI'ı güncelle (performans optimizasyonu)
         // Saniye değişimlerinde PropertyChanged tetiklenmez
-        if (now.Minute == _lastMinute) return;
+        var minute = now.Date.AddMinutes((int)now.TimeOfDay.TotalMinutes);
+        if (minute == _lastMinute) return;
         
-        _lastMinute = now.Minute;
+        _lastMinute = minute;
         
         CurrentTime = Settings.Use24HourClock ? now.ToString("HH:mm") : now.ToString("hh:mm tt");
         CurrentDate = now.ToString("dd MMMM ddd", new CultureInfo("tr-TR"));
@@ -242,37 +243,12 @@ public partial class BarViewModel : ObservableObject, IDisposable
     private void BuildCalendarDays()
     {
         CalendarDays.Clear();
-        var today    = DateTime.Today;
         var culture  = new CultureInfo("tr-TR");
         var firstDay = new DateTime(CalendarYear, CalendarMonth, 1);
         CalendarMonthName = firstDay.ToString("MMMM yyyy", culture);
 
-        int startOffset = ((int)firstDay.DayOfWeek + 6) % 7;
-        int daysInMonth = DateTime.DaysInMonth(CalendarYear, CalendarMonth);
-
-        for (int i = 0; i < startOffset; i++)
-        {
-            var d = firstDay.AddDays(-(startOffset - i));
-            CalendarDays.Add(new CalendarDay { Day = d.Day, Date = d, IsCurrentMonth = false,
-                IsWeekend = d.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday });
-        }
-        for (int n = 1; n <= daysInMonth; n++)
-        {
-            var d = new DateTime(CalendarYear, CalendarMonth, n);
-            CalendarHelper.TurkishHolidays.TryGetValue((CalendarMonth, n), out var holiday);
-            CalendarDays.Add(new CalendarDay
-            {
-                Day = n, Date = d, IsToday = d == today, IsCurrentMonth = true,
-                IsWeekend    = d.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday,
-                IsSpecialDay = holiday != null, SpecialDayName = holiday,
-            });
-        }
-        for (int i = 1; i <= 42 - CalendarDays.Count; i++)
-        {
-            var d = new DateTime(CalendarYear, CalendarMonth, daysInMonth).AddDays(i);
-            CalendarDays.Add(new CalendarDay { Day = d.Day, Date = d, IsCurrentMonth = false,
-                IsWeekend = d.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday });
-        }
+        foreach (var day in CalendarHelper.BuildMonth(CalendarYear, CalendarMonth, DateTime.Today))
+            CalendarDays.Add(day);
     }
 
     // ── Weather ───────────────────────────────────────────────────────────────
@@ -425,11 +401,37 @@ public partial class BarViewModel : ObservableObject, IDisposable
 
     // ── Hardware commands ─────────────────────────────────────────────────────
 
-    [RelayCommand]
-    private void SetBrightness(int level)
+    private int _hardwareBrightness; // donanımın bilinen değeri
+    private bool _isWritingBrightness;
+
+    private async Task LoadBrightnessAsync()
     {
-        _hardware.SetBrightness(level);
+        // WMI sorgusu yavaş olabilir; açılışı bekletmesin
+        var (level, hasControl) = await Task.Run(_hardware.GetBrightness);
+        _hardwareBrightness  = level;
+        BrightnessLevel      = level;
+        HasBrightnessControl = hasControl;
+    }
+
+    [RelayCommand]
+    private async Task SetBrightnessAsync(int level)
+    {
+        // Slider ilk bağlanırken de olay gönderir; değer okunmadan ekrana yazma
+        if (!HasBrightnessControl) return;
         BrightnessLevel = level;
+        if (_isWritingBrightness) return; // süren yazma son değeri de yazacak
+
+        _isWritingBrightness = true;
+        try
+        {
+            while (_hardwareBrightness != BrightnessLevel)
+            {
+                int target = BrightnessLevel;
+                await Task.Run(() => _hardware.SetBrightness(target));
+                _hardwareBrightness = target;
+            }
+        }
+        finally { _isWritingBrightness = false; }
     }
 
     // ── Shell commands ────────────────────────────────────────────────────────
@@ -492,10 +494,30 @@ public partial class BarViewModel : ObservableObject, IDisposable
     // Gradient animasyon tetikleyici — MainWindow tarafından dinlenir
     public event Action<string>? GradientThemeRequested;
 
+    /// <summary>Bu bar'ın teması. Ayarlar ortak olduğundan senkron kapalıyken Settings.Theme'den farklı olabilir.</summary>
+    internal string CurrentTheme { get; private set; } = SettingsService.Current.Theme;
+
     [RelayCommand]
     private void ApplyTheme(string name)
     {
-        if (name == "Auto") { Settings.Theme = "Auto"; SaveSettings(); _ = DetectWallpaperColorAsync(); return; }
+        SelectTheme(name);
+        CurrentTheme = Settings.Theme;
+        if (Settings.EnableMultiMonitor) App.SyncAllMonitors();
+    }
+
+    /// <summary>Başka bir bar'ın görünümünü kaydetmeden uygular.</summary>
+    internal void ShowLook(string theme, string color, double opacity)
+    {
+        BarBackground = color;
+        BarOpacity    = opacity;
+        if (theme == CurrentTheme) return; // aynı animasyonu baştan başlatma
+        CurrentTheme = theme;
+        GradientThemeRequested?.Invoke(GradientThemeService.IsGradientTheme(theme) ? theme : "Stop");
+    }
+
+    private void SelectTheme(string name)
+    {
+        if (name == "Auto") { GradientThemeRequested?.Invoke("Stop"); Settings.Theme = "Auto"; SaveSettings(); _ = DetectWallpaperColorAsync(); return; }
 
         // Gradient animasyonlu temalar
         if (GradientThemeService.IsGradientTheme(name))
@@ -506,7 +528,6 @@ public partial class BarViewModel : ObservableObject, IDisposable
                 Settings.Theme  = name;
                 BarBackground   = t.Color;
                 BarOpacity      = t.Opacity;
-                ForegroundColor = "#FFFFFF";
                 GradientThemeRequested?.Invoke(name);
             }
             SaveSettings();
@@ -519,12 +540,11 @@ public partial class BarViewModel : ObservableObject, IDisposable
         {
             Settings.Theme  = "Custom";
             BarBackground   = Settings.CustomHexColor;
-            ForegroundColor = "#FFFFFF";
         }
         else
         {
             var t = SettingsService.Themes.FirstOrDefault(x => x.Name == name);
-            if (t != default) { Settings.Theme = name; BarBackground = t.Color; BarOpacity = t.Opacity; ForegroundColor = "#FFFFFF"; }
+            if (t != default) { Settings.Theme = name; BarBackground = t.Color; BarOpacity = t.Opacity; }
         }
 
         // Gradient animasyonu durdur (başka temaya geçildi)
@@ -545,10 +565,7 @@ public partial class BarViewModel : ObservableObject, IDisposable
     {
         try
         {
-            using var key = Registry.CurrentUser.CreateSubKey(
-                @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run");
-            if (enable) key.SetValue("Windows10MenuBar", $"\"{System.Diagnostics.Process.GetCurrentProcess().MainModule!.FileName}\"");
-            else        key.DeleteValue("Windows10MenuBar", throwOnMissingValue: false);
+            StartupService.SetEnabled(enable);
             Settings.StartWithWindows = enable;
             SaveSettings();
         }
@@ -558,8 +575,6 @@ public partial class BarViewModel : ObservableObject, IDisposable
             SyncStartWithWindows(); // switch gerçek durumu göstersin
         }
     }
-
-    // ── Scheduled theme ───────────────────────────────────────────────────────
 
     // ── Scheduled theme ───────────────────────────────────────────────────────
 
@@ -581,7 +596,7 @@ public partial class BarViewModel : ObservableObject, IDisposable
         if (!Settings.EnableScheduledTheme) return;
 
         int hour = DateTime.Now.Hour;
-        bool shouldBeLight = hour >= Settings.LightThemeStartHour && hour < Settings.DarkThemeStartHour;
+        bool shouldBeLight = BarTheme.IsLightHour(hour, Settings.LightThemeStartHour, Settings.DarkThemeStartHour);
 
         // Şu anki tema ile hedef tema aynıysa değiştirme
         bool isCurrentlyLight = BarBackground is "#E8E8E8" or "#F0F0F0";
@@ -589,16 +604,17 @@ public partial class BarViewModel : ObservableObject, IDisposable
 
         System.Windows.Application.Current.Dispatcher.InvokeAsync(() =>
         {
+            // Animasyonlu tema açık/koyu rengi örtmesin, yeniden açılışta da geri gelmesin
+            GradientThemeRequested?.Invoke("Stop");
+            Settings.Theme = CurrentTheme = "Scheduled";
             if (shouldBeLight)
             {
                 BarBackground   = "#E8E8E8";
-                ForegroundColor = "#1A1A1A";
                 BarOpacity      = 0.92;
             }
             else
             {
                 BarBackground   = "#1A1A1A";
-                ForegroundColor = "#FFFFFF";
                 BarOpacity      = 0.92;
             }
             SaveSettings();
@@ -621,8 +637,10 @@ public partial class BarViewModel : ObservableObject, IDisposable
                 System.Windows.Application.Current.Dispatcher.Invoke(() =>
                 {
                     if (Settings.Theme != "Auto") return;
-                    if (brightness > 0.55) { BarBackground = "#E8E8E8"; ForegroundColor = "#1A1A1A"; BarOpacity = 0.88; }
-                    else                   { BarBackground = "#1A1A1A"; ForegroundColor = "#FFFFFF";  BarOpacity = 0.92; }
+                    if (brightness > 0.55) { BarBackground = "#E8E8E8"; BarOpacity = 0.88; }
+                    else                   { BarBackground = "#1A1A1A"; BarOpacity = 0.92; }
+                    SaveSettings();
+                    if (Settings.EnableMultiMonitor) App.SyncAllMonitors();
                 });
             }
             catch { }
@@ -635,11 +653,9 @@ public partial class BarViewModel : ObservableObject, IDisposable
     {
         try
         {
-            using var key = Registry.CurrentUser.OpenSubKey(
-                @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", writable: false);
-            Settings.StartWithWindows = key?.GetValue("Windows10MenuBar") != null;
+            Settings.StartWithWindows = StartupService.IsEnabled();
         }
-        catch { }
+        catch (Exception ex) { Log.Error("Windows ile başlat", ex); }
     }
 
     // ── Dispose ───────────────────────────────────────────────────────────────
@@ -756,7 +772,13 @@ public partial class BarViewModel : ObservableObject, IDisposable
 
     private void OnSettingsPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(BarSettings.Use24HourClock)) UpdateTime();
+        if (e.PropertyName == nameof(BarSettings.Use24HourClock))
+        {
+            _lastMinute = default; // aynı dakikada da yeni biçimle yazılsın
+            UpdateTime();
+        }
+        else if (e.PropertyName == nameof(BarSettings.BarOpacity) && Settings.EnableMultiMonitor && Settings.SyncMonitors)
+            BarOpacity = Settings.BarOpacity;
         else if (e.PropertyName == nameof(BarSettings.WeatherProvince))
         {
             UpdateDistricts();
@@ -802,11 +824,10 @@ public partial class BarViewModel : ObservableObject, IDisposable
                 BarBackground = hexColor;
             }
             
-            ForegroundColor = "#FFFFFF";
             BarOpacity = 0.9;
             
             // Settings'i güncelle ama Theme olarak "Dynamic" set et
-            Settings.Theme = "Dynamic";
+            Settings.Theme = CurrentTheme = "Dynamic";
             SaveSettings();
             
             System.Diagnostics.Debug.WriteLine($"Dynamic theme applied: {hexColor} (Animated: {Settings.DynamicThemeAnimated})");

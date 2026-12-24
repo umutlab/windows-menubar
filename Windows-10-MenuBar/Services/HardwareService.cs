@@ -46,7 +46,7 @@ public class HardwareService : IDisposable
         {
             try
             {
-                var snap = BuildSystemSnapshot();
+                var snap = await Task.Run(BuildSystemSnapshot, ct); // ağ/kayıt defteri taraması arayüzü bekletmesin
                 await onUpdate(snap);
             }
             catch (OperationCanceledException) { break; }
@@ -120,7 +120,7 @@ public class HardwareService : IDisposable
     {
         try
         {
-            int vol   = (int)(data.MasterVolume * 100);
+            int vol   = (int)Math.Round(data.MasterVolume * 100);
             bool muted = data.Muted || vol == 0;
             _ = _audioHandler?.Invoke(new AudioSnapshot
             {
@@ -136,7 +136,7 @@ public class HardwareService : IDisposable
         try
         {
             if (_mmDevice == null) return;
-            int vol   = (int)(_mmDevice.AudioEndpointVolume.MasterVolumeLevelScalar * 100);
+            int vol   = (int)Math.Round(_mmDevice.AudioEndpointVolume.MasterVolumeLevelScalar * 100);
             bool muted = _mmDevice.AudioEndpointVolume.Mute || vol == 0;
             _ = _audioHandler?.Invoke(new AudioSnapshot
             {

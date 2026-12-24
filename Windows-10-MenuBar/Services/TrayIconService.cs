@@ -74,9 +74,9 @@ public sealed class TrayIconService : IDisposable
     {
         if (_toggleItem == null) return;
         _toggleItem.Text = _barVisible ? "✕  Bar'ı Gizle" : "✓  Bar'ı Göster";
-        _toggleItem.Font = new Font(
-            _toggleItem.Font ?? System.Drawing.SystemFonts.MenuFont!,
-            _barVisible ? FontStyle.Regular : FontStyle.Bold);
+        var oldFont = _toggleItem.Font;
+        _toggleItem.Font = new Font(oldFont, _barVisible ? FontStyle.Regular : FontStyle.Bold);
+        oldFont.Dispose(); // her değişimde GDI nesnesi sızmasın
     }
 
     private WinForms.ContextMenuStrip BuildContextMenu()

@@ -54,17 +54,14 @@ public class MonitorManager : IDisposable
     /// </summary>
     public void SyncAllBars()
     {
-        if (!_settings.EnableMultiMonitor || _settings.SyncMonitors)
-        {
-            // Sync mode: tüm bar'lar aynı ayarları kullanır
-            foreach (var instance in _instances)
-            {
-                instance.Window._viewModel.Settings.Theme = _settings.Theme;
-                instance.Window._viewModel.BarOpacity = _settings.BarOpacity;
-                instance.Window._viewModel.Settings.BarHeight = _settings.BarHeight;
-                instance.Window._viewModel.ApplyThemeCommand.Execute(_settings.Theme);
-            }
-        }
+        if (_settings.SyncMonitors)
+            CopyLook(_settings.Theme, _settings.BarColor, _settings.BarOpacity);
+    }
+
+    private void CopyLook(string theme, string color, double opacity)
+    {
+        foreach (var instance in _instances)
+            instance.Window._viewModel.ShowLook(theme, color, opacity);
     }
 
     /// <summary>
@@ -114,6 +111,9 @@ public class MonitorManager : IDisposable
             
             UpdateMonitor(instance.Profile.MonitorIndex, instance.Profile);
         }
+        // Özel profil yoksa bile birincil bar'ın o anki görünümü diğerlerine geçsin
+        var source = primaryInstance.Window._viewModel;
+        CopyLook(source.CurrentTheme, source.BarBackground, source.BarOpacity);
 
         SaveProfiles();
     }

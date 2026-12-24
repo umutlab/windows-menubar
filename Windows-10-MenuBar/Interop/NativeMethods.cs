@@ -21,10 +21,16 @@ public static class NativeMethods
         keybd_event(VK_LWIN, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
     }
 
+    /// <summary>Başlat menüsünü açar (Win tuşu); görev çubuğu gizliyken de çalışır.</summary>
+    public static void OpenStartMenu()
+    {
+        keybd_event(VK_LWIN, 0, 0, UIntPtr.Zero);
+        keybd_event(VK_LWIN, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+    }
+
     // ── Minimize All ─────────────────────────────────────────────────────────
 
     private const byte VK_D   = 0x44;
-    private const byte VK_M   = 0x4D;
 
     /// <summary>
     /// Tüm pencereleri minimize eder — Win+D simüle eder.
@@ -142,7 +148,9 @@ public static class NativeMethods
             string cls = sb.ToString();
             if (cls is "Progman" or "WorkerW" or "Shell_TrayWnd"
                      or "DV2ControlHost" or "MsgrIMEWindowClass"
-                     or "SysShadow" or "Button" or "Windows.UI.Core.CoreWindow")
+                     or "SysShadow" or "Button" or "Windows.UI.Core.CoreWindow"
+                     // Görev Görünümü ve Alt+Tab
+                     or "XamlExplorerHostIslandWindow" or "MultitaskingViewFrame" or "ForegroundStaging")
                 return false;
 
             // Pencere stil kontrolü:
@@ -151,7 +159,7 @@ public static class NativeMethods
             // Chrome F11        → WS_MAXIMIZE var ama WS_CAPTION yok  ✓
             // VS Code maximize  → WS_MAXIMIZE var, WS_CAPTION var      ✗
             int style = GetWindowLong(fgWnd, GWL_STYLE);
-            bool hasTitleBar = (style & WS_CAPTION) != 0;
+            bool hasTitleBar = (style & WS_CAPTION) == WS_CAPTION; // iki bit: yalnızca kenarlık başlık sayılmaz
             if (hasTitleBar)
                 return false; // Başlık çubuğu olan pencere fullscreen olamaz
 

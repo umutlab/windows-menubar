@@ -32,6 +32,8 @@ Görseller, medya kontrolü kapatılarak ve örnek konum (Ankara) seçilerek al�
 - **Medya:** Spotify, tarayıcı ve diğer oynatıcıları kontrol etme, isteğe bağlı şarkı sözleri
 - **Temalar:** hazır renkler, animasyonlu Aurora / Sunset / Ocean / Rüzgar, duvar kağıdı rengi, özel HEX, zamanlı tema
 - **Davranış:** tam ekranda gizlenme, otomatik gizlenme, çoklu monitör, Windows ile başlatma
+- **Görev çubuğu:** bar açıkken Windows görev çubuğunu gizler, kapanınca (çökse bile) geri getirir
+- **Başlat düğmesi:** sol üstteki simge Başlat menüsünü açar
 - **Kısayollar:** boş alana çift tık tüm pencereleri küçültür; sağ tık menüsünden ayarlar açılır
 
 ## Kurulum
@@ -67,6 +69,12 @@ dotnet test Windows-10-MenuBar.slnx
 2. **Hava Durumu Konumu** altından ilinizi seçin.
 3. **Görünüm** altından tema, saydamlık ve bar yüksekliğini ayarlayın.
 
+Program ilk açılışta Windows ile birlikte başlamaya ayarlanır ve Windows görev çubuğunu gizler. İkisi de ayarlardaki **Davranış** bölümünden kapatılabilir; görev çubuğu ayrıca bar'ın sağ tık menüsünden açılıp kapanır.
+
+Görev çubuğu herhangi bir nedenle gizli kalırsa programı yeniden açıp sağ tık menüsünden **Çıkış**'ı seçin.
+
+Windows 11 24H2 ve sonrasında Wi-Fi listesi için Windows ayarlarından konum izni gerekir.
+
 Açık (şifresiz) Wi-Fi ağlarına bağlanmak için ikinci tıkla onay istenir.
 
 ## Gizlilik
@@ -85,6 +93,15 @@ Ayarlar ve hata kayıtları yalnızca bilgisayarınızda, `%APPDATA%\Windows10Me
 - Açık ağlara tek tıkla bağlanma engellendi.
 - Monitör takıp çıkarınca bar'ın kaybolması, ayarların kaydedilmemesi ve sessizce yutulan hatalar giderildi.
 - WPF-UI 4.3 ve NAudio 3.3 sürümlerine geçildi, birim testleri eklendi.
+
+### 2.2.0
+
+- Windows görev çubuğunu gizleme, ilk açılışta otomatik başlatma ve çalışan Başlat düğmesi eklendi.
+- Bar gizlenirken ve kapanırken arayüzün saniyelerce donması giderildi.
+- Açık temalarda yazılar artık okunuyor.
+- Takvimin son haftasındaki eksik günler, sağanak yağmurun kar görünmesi ve 24 saat ayarının geç uygulanması düzeltildi.
+- Otomatik gizlemede üstte kalan boş şerit kaldırıldı.
+- Bozuk uygulama simgesi yenilendi.
 
 ## Teknolojiler
 

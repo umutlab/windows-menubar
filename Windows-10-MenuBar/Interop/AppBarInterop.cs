@@ -36,11 +36,6 @@ public static class AppBarInterop
     [DllImport("shell32.dll")]
     private static extern uint SHAppBarMessage(int dwMessage, ref APPBARDATA pData);
 
-    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
-    private static extern IntPtr SendMessageTimeout(
-        IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam,
-        uint fuFlags, uint uTimeout, out IntPtr lpdwResult);
-
     // Track registered HWNDs to prevent duplicate ABM_NEW
     private static readonly System.Collections.Generic.HashSet<IntPtr> _registered = new();
 
@@ -48,6 +43,13 @@ public static class AppBarInterop
     {
         // Gizli bir pencere ekranda yer ayırmasın
         if (!window.IsVisible) return;
+        // Otomatik gizlemede yer ayrılmaz; yoksa bar gizliyken üstte boş şerit kalır
+        if (window._viewModel.Settings.AutoHide)
+        {
+            if (_registered.Contains(new WindowInteropHelper(window).Handle)) UnregisterBar(window);
+            MoveToTop(window, height);
+            return;
+        }
         var area = window.ScreenArea;
 
         var helper = new WindowInteropHelper(window);
@@ -86,9 +88,15 @@ public static class AppBarInterop
         SHAppBarMessage(ABM_QUERYPOS, ref abd);
         SHAppBarMessage(ABM_SETPOS,   ref abd);
 
-        // Force window to correct position and size in WPF DIPs
+        MoveToTop(window, height);
+    }
+
+    // Force window to correct position and size in WPF DIPs
+    private static void MoveToTop(MainWindow window, double height)
+    {
         window.Dispatcher.BeginInvoke(() =>
         {
+            var area = window.ScreenArea;
             window.Left   = area.Left;
             window.Top    = area.Top;
             window.Width  = area.Width;
@@ -110,15 +118,6 @@ public static class AppBarInterop
 
         SHAppBarMessage(ABM_REMOVE, ref abd);
         _registered.Remove(hwnd);
-
-        // Broadcast to all windows so taskbar & other apps reclaim the freed space
-        SendMessageTimeout(
-            new IntPtr(0xFFFF), // HWND_BROADCAST
-            0x001A,             // WM_SETTINGCHANGE
-            IntPtr.Zero,
-            IntPtr.Zero,
-            0x0002,             // SMTO_ABORTIFHUNG
-            1000,
-            out _);
+        // Boşalan alanı Windows kendisi duyurur; burada tüm pencerelere yayın yapmak arayüzü saniyelerce donduruyordu
     }
 }

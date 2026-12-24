@@ -21,6 +21,8 @@ public partial class MainWindow
         // Önceki animasyonu temiz durdur
         _activeGradientSb?.Stop(this);
         _activeGradientSb = null;
+        _activeDynamicColorSb?.Remove(this);
+        _activeDynamicColorSb = null;
 
         if (themeName == "Stop") return;
 
@@ -87,6 +89,9 @@ public partial class MainWindow
             sb.Completed += (s, e) =>
             {
                 _viewModel.BarBackground = hexColor;
+                // Biten animasyon rengi tutmaya devam eder ve sonraki temaları engellerdi
+                sb.Remove(this);
+                if (_activeDynamicColorSb == sb) _activeDynamicColorSb = null;
             };
 
             sb.Begin(this, true);
@@ -216,10 +221,14 @@ public partial class MainWindow
             var area = ScreenArea;
             bool isOver = x >= area.Left && x < area.Right
                        && y >= area.Top && y <= area.Top + _viewModel.Settings.BarHeight + 2;
-            this.Opacity = isOver || SettingsPopup.IsOpen ? 1 : 0;
+            this.Opacity = isOver || IsAnyPopupOpen ? 1 : 0;
         };
         _autoHideTimer.Start();
     }
+
+    private bool IsAnyPopupOpen =>
+        SettingsPopup.IsOpen || BarGrid.ContextMenu.IsOpen
+        || new[] { BtnMediaLyrics, BtnBluetooth, BtnWifi, BtnBrightness, BtnCalendar }.Any(b => b.IsChecked == true);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct POINT { public int X, Y; }

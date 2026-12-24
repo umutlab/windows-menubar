@@ -20,10 +20,14 @@ public partial class App : System.Windows.Application
 
     private MainWindow? _primaryWindow;
     private Mutex? _singleInstance;
+    private System.Windows.Threading.DispatcherTimer? _taskbarTimer;
+
+    internal const string InstanceMutexName = @"Local\Windows10MenuBar";
 
     public static void Quit()
     {
         IsQuitting = true;
+        if (TrayIcon != null) TaskbarService.Restore(); // kapanışın bitmesini beklemeden (ikinci kopya dokunmasın)
         Current.Shutdown();
     }
 
@@ -31,22 +35,28 @@ public partial class App : System.Windows.Application
     {
         IsQuitting = true;
         base.OnSessionEnding(e);
+        TaskbarService.Restore(); // oturum kapanırken OnExit'e sıra gelmeyebilir
     }
 
     protected override void OnStartup(System.Windows.StartupEventArgs e)
     {
         base.OnStartup(e);
         DispatcherUnhandledException += (_, args) => Log.Error("beklenmeyen hata", args.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (args.ExceptionObject is Exception ex) Log.Error("arka plan hatası", ex);
+        };
         ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown;
 
         // İkinci kopya ikinci bir AppBar alanı ayırmasın
-        _singleInstance = new Mutex(true, @"Local\Windows10MenuBar", out bool isFirst);
+        _singleInstance = new Mutex(true, InstanceMutexName, out bool isFirst);
         if (!isFirst)
         {
             Quit();
             return;
         }
 
+        StartupService.Initialize(); // ayarlar okunmadan önce: switch gerçek durumu göstersin
         TrayIcon = new TrayIconService();
 
         var mainWindow = new MainWindow();
@@ -89,12 +99,31 @@ public partial class App : System.Windows.Application
             }
             TrayIcon.SyncVisibility(isVisible);
         };
+
+        // Explorer görev çubuğunu kendiliğinden geri getirebilir (Win tuşu, bildirim, yeniden başlama)
+        _taskbarTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        _taskbarTimer.Tick += (_, _) => UpdateTaskbar();
+        _taskbarTimer.Start();
+        UpdateTaskbar();
+    }
+
+    /// <summary>Bar gizliyken görev çubuğu geri gelir; kullanıcı ikisinden de yoksun kalmasın.</summary>
+    internal static void UpdateTaskbar()
+    {
+        if (IsQuitting) return;
+        bool barInUse = Current.Windows.OfType<MainWindow>().Any(w => w.IsVisible || w._isHiddenByFullscreen);
+        TaskbarService.Apply(SettingsService.Current.HideTaskbar && barInUse);
     }
 
     protected override void OnExit(System.Windows.ExitEventArgs e)
     {
         // Kendi kaydetme olayı olmayan ayarlar (ör. hava durumu saydamlığı); ikinci kopya yazmasın
-        if (TrayIcon != null) SettingsService.Save();
+        if (TrayIcon != null)
+        {
+            SettingsService.Save();
+            _taskbarTimer?.Stop();
+            TaskbarService.Restore();
+        }
         AppCts.Cancel();      // tüm loop'lara dur sinyali
         AppCts.Dispose();
         MonitorManager?.Dispose();
@@ -128,7 +157,9 @@ public partial class App : System.Windows.Application
                 MonitorManager = null;
             }
             
-            // Primary window'u göster
+            // Primary window'u göster; gizliyken seçilen görünümü alsın
+            var settings = primaryWindow._viewModel.Settings;
+            primaryWindow._viewModel.ShowLook(settings.Theme, settings.BarColor, settings.BarOpacity);
             primaryWindow.ShowBar();
         }
     }

@@ -36,7 +36,12 @@ public class NetworkService
         try
         {
             var access = await WiFiAdapter.RequestAccessAsync().AsTask(ct);
-            if (access != WiFiAccessStatus.Allowed) return;
+            if (access != WiFiAccessStatus.Allowed)
+            {
+                // Windows 11 24H2+ konum izni ister; izin yoksa liste değil ama bağlantı durumu gösterilebilir
+                await RunBasicLoopAsync(onStateChanged, ct);
+                return;
+            }
 
             while (!ct.IsCancellationRequested)
             {
@@ -78,6 +83,30 @@ public class NetworkService
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { Log.Error("wifi", ex); }
+    }
+
+    private static async Task RunBasicLoopAsync(Func<NetworkState, Task> onStateChanged, CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try { await onStateChanged(ReadBasicState()); }
+            catch (NetworkInformationException ex) { Log.Error("ağ durumu", ex); } // bağdaştırıcı o anda değişiyor
+            await Task.Delay(10000, ct);
+        }
+    }
+
+    private static NetworkState ReadBasicState()
+    {
+        bool hasNet = NetworkInterface.GetIsNetworkAvailable();
+        bool isWifi = hasNet && NetworkInterface.GetAllNetworkInterfaces().Any(n =>
+            n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 && n.OperationalStatus == OperationalStatus.Up);
+        return new NetworkState
+        {
+            IsWifiConnected = isWifi,
+            IsEthernet      = hasNet && !isWifi,
+            NetworkName     = !hasNet ? "Bağlantı Yok" : isWifi ? "Wi-Fi (liste için konum izni gerekli)" : "Ethernet",
+            Icon            = !hasNet ? SymbolRegular.Globe24 : isWifi ? SymbolRegular.Wifi424 : SymbolRegular.Desktop24,
+        };
     }
 
     // ── Commands ─────────────────────────────────────────────────────────────
@@ -197,6 +226,12 @@ public class NetworkService
 
     // ── Private helpers ──────────────────────────────────────────────────────
 
+    // Profil adı "Ev 2" gibi SSID'den farklı olabilir
+    private static string? ConnectedSsid(Windows.Networking.Connectivity.ConnectionProfile? profile)
+        => profile == null ? null
+         : profile.IsWlanConnectionProfile ? profile.WlanConnectionProfileDetails.GetConnectedSsid()
+         : profile.ProfileName;
+
     private static NetworkState BuildState(
         IReadOnlyList<WiFiAvailableNetwork> available,
         Windows.Networking.Connectivity.ConnectionProfile? connected,
@@ -207,12 +242,13 @@ public class NetworkService
 
         if (connected != null)
         {
-            var cn  = available.FirstOrDefault(n => n.Ssid == connected.ProfileName);
+            var ssid = ConnectedSsid(connected);
+            var cn   = available.Where(n => n.Ssid == ssid).MaxBy(n => n.SignalBars);
             int bars = cn?.SignalBars ?? 4;
             return new NetworkState
             {
                 HasWifi = true, IsWifiConnected = true,
-                NetworkName = connected.ProfileName ?? "Wi-Fi",
+                NetworkName = string.IsNullOrEmpty(ssid) ? "Wi-Fi" : ssid,
                 Icon = bars >= 4 ? SymbolRegular.Wifi424
                      : bars == 3 ? SymbolRegular.Wifi324
                      : bars == 2 ? SymbolRegular.Wifi224
@@ -233,7 +269,11 @@ public class NetworkService
         IReadOnlyList<WiFiAvailableNetwork> incoming,
         Windows.Networking.Connectivity.ConnectionProfile? connected)
     {
-        var sorted = incoming.OrderByDescending(n => n.NetworkRssiInDecibelMilliwatts).ToList();
+        // Aynı ad birden çok yayında görünür: en güçlüsü kalsın. Gizli ağların adı boştur.
+        var sorted = incoming.Where(n => !string.IsNullOrEmpty(n.Ssid))
+            .OrderByDescending(n => n.NetworkRssiInDecibelMilliwatts)
+            .DistinctBy(n => n.Ssid).ToList();
+        var connectedSsid = ConnectedSsid(connected);
 
         // Remove stale
         foreach (var old in list.Where(n => sorted.All(i => i.Ssid != n.Ssid)).ToList())
@@ -242,7 +282,7 @@ public class NetworkService
         // Add / update
         foreach (var net in sorted)
         {
-            bool isConn  = connected?.ProfileName == net.Ssid;
+            bool isConn  = connectedSsid == net.Ssid;
             var existing = list.FirstOrDefault(n => n.Ssid == net.Ssid);
             if (existing != null)
             {

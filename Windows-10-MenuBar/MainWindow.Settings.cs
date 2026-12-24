@@ -47,19 +47,18 @@ public partial class MainWindow
         try
         {
             using var enumerator = new MMDeviceEnumerator();
-            var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+            using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
             var vol = device.AudioEndpointVolume;
 
-            // Her 120 delta birimi = 1 scroll adımı → ±2%
-            int steps  = e.Delta / 120;
-            float delta = steps * 0.02f;
+            // Her 120 delta birimi = 1 scroll adımı → ±2%; dokunmatik yüzey daha küçük adımlar gönderir
+            float delta = e.Delta / 120f * 0.02f;
 
             float newVol = Math.Clamp(vol.MasterVolumeLevelScalar + delta, 0f, 1f);
             vol.MasterVolumeLevelScalar = newVol;
 
             // ViewModel'i anında güncelle — NAudio event zaten tetiklenecek ama
             // gecikmeyi önlemek için burada da set ediyoruz
-            _viewModel.VolumeLevel = (int)(newVol * 100);
+            _viewModel.VolumeLevel = (int)Math.Round(newVol * 100);
         }
         catch { }
 
@@ -119,7 +118,7 @@ public partial class MainWindow
     }
 
     private void BrightnessSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
-        => _viewModel?.SetBrightnessCommand.Execute((int)e.NewValue);
+        => _viewModel?.SetBrightnessCommand.Execute((int)Math.Round(e.NewValue));
 
     // ── Toggles ───────────────────────────────────────────────────────────────
 
@@ -127,8 +126,11 @@ public partial class MainWindow
         => SettingsService.Save();
 
     private void AutoHide_Changed(object sender, RoutedEventArgs e)
+        => SettingsService.Save(); // uygulaması OnSettingsChanged'de: tüm monitörlerdeki bar'lar tepki versin
+
+    private void OnSettingsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        SettingsService.Save();
+        if (e.PropertyName != nameof(_viewModel.Settings.AutoHide)) return;
         if (_viewModel.Settings.AutoHide)
             SetupAutoHide();
         else
@@ -137,10 +139,20 @@ public partial class MainWindow
             _autoHideTimer = null;
             this.Opacity = 1;
         }
+        AppBarInterop.RegisterBar(this, _viewModel.Settings.BarHeight); // yer ayırma ayara bağlı
     }
 
     private void StartWithWindows_Changed(object sender, RoutedEventArgs e)
         => _viewModel.ApplyStartWithWindowsCommand.Execute(_viewModel.Settings.StartWithWindows);
+
+    private void HideTaskbar_Changed(object sender, RoutedEventArgs e)
+    {
+        SettingsService.Save();
+        App.UpdateTaskbar();
+    }
+
+    private void StartMenu_Click(object sender, RoutedEventArgs e)
+        => NativeMethods.OpenStartMenu();
 
     private void BtnClose_Click(object sender, RoutedEventArgs e)
         => App.Quit();

@@ -59,6 +59,8 @@ public partial class MainWindow : Window
         src?.AddHook(WndProc);
 
         AppBarInterop.RegisterBar(this, _viewModel.Settings.BarHeight);
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+        _viewModel.Settings.PropertyChanged += OnSettingsChanged;
 
         // Timer'ları düşük öncelikli DispatcherPriority ile başlat
         // UI render'ı bloke etmemek için Background priority kullan
@@ -106,8 +108,17 @@ public partial class MainWindow : Window
         AppBarInterop.UnregisterBar(this);
     }
 
+    // Çözünürlük değişince bar eski genişlikte kalmasın (çoklu monitörde MonitorManager yeniden kurar)
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e)
+        => Dispatcher.InvokeAsync(() =>
+        {
+            if (_screenArea == null) AppBarInterop.RegisterBar(this, _viewModel.Settings.BarHeight);
+        });
+
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        _viewModel.Settings.PropertyChanged -= OnSettingsChanged;
         _fullscreenTimer?.Stop();
         _windowTitleTimer?.Stop();
         _autoHideTimer?.Stop();

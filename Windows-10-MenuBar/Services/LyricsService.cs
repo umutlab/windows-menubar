@@ -256,8 +256,8 @@ public class LyricsService
             var lyrics = string.Join("\n\n", matches.Select(m => m.Groups[1].Value));
 
             // HTML tag'lerini temizle
-            lyrics = Regex.Replace(lyrics, @"<br\s*/?>", "\n", RegexOptions.IgnoreCase);
-            lyrics = Regex.Replace(lyrics, @"<[^>]+>", "");
+            lyrics = Regex.Replace(lyrics, @"<br\s*/?>", "\n", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(2));
+            lyrics = Regex.Replace(lyrics, @"<[^>]+>", "", RegexOptions.None, TimeSpan.FromSeconds(2));
             lyrics = System.Net.WebUtility.HtmlDecode(lyrics);
             lyrics = lyrics.Trim();
 
@@ -274,12 +274,12 @@ public class LyricsService
         try
         {
             // Album art genellikle meta property="og:image" içinde
-            var match = Regex.Match(html, @"<meta\s+property=""og:image""\s+content=""([^""]+)""", RegexOptions.IgnoreCase);
+            var match = Regex.Match(html, @"<meta\s+property=""og:image""\s+content=""([^""]+)""", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(2));
             if (match.Success)
                 return match.Groups[1].Value;
 
             // Alternatif: song_art_image_url
-            match = Regex.Match(html, @"""song_art_image_url""\s*:\s*""([^""]+)""", RegexOptions.IgnoreCase);
+            match = Regex.Match(html, @"""song_art_image_url""\s*:\s*""([^""]+)""", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(2));
             if (match.Success)
                 return match.Groups[1].Value;
         }

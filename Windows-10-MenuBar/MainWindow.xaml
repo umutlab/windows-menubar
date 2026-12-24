@@ -213,12 +213,14 @@
         </Storyboard>
     </Window.Resources>
 
-    <Grid Background="Transparent"
+    <Grid x:Name="BarGrid" Background="Transparent"
           MouseWheel="Grid_MouseWheel"
           MouseLeftButtonDown="Grid_MouseLeftButtonDown">
         <Grid.ContextMenu>
             <ContextMenu Background="#E6202020" Foreground="White" BorderThickness="1" BorderBrush="#33FFFFFF">
                 <MenuItem Header="⚙ Ayarlar" Click="OpenSettings_Click"/>
+                <MenuItem Header="Windows görev çubuğunu gizle" IsCheckable="True"
+                          IsChecked="{Binding Settings.HideTaskbar, Mode=TwoWay}" Click="HideTaskbar_Changed"/>
                 <MenuItem Header="Çıkış" Click="BtnClose_Click" Foreground="#FF5555"/>
             </ContextMenu>
         </Grid.ContextMenu>
@@ -408,6 +410,17 @@
                             <TextBlock Text="Windows ile Başlat" Style="{StaticResource RowLabel}"/>
                             <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding Settings.StartWithWindows, Mode=TwoWay}"
                                             Click="StartWithWindows_Changed"/>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,18">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Windows Görev Çubuğunu Gizle" Style="{StaticResource RowLabel}"/>
+                                <TextBlock Text="Bar açıkken gizlenir, uygulama kapanınca geri gelir"
+                                           FontSize="10" Foreground="#555" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding Settings.HideTaskbar, Mode=TwoWay}"
+                                            Click="HideTaskbar_Changed" VerticalAlignment="Top"/>
                         </Grid>
 
                         <!-- Zamanlı Tema -->
@@ -651,19 +664,19 @@
             </ToggleButton>
 
             <!-- Önceki -->
-            <ui:Button Appearance="Transparent" Padding="4,0" Foreground="White"
+            <ui:Button Appearance="Transparent" Padding="4,0" Foreground="{Binding ForegroundColor}"
                        Command="{Binding PreviousMediaCommand}" Margin="0,0,8,0">
                 <ui:SymbolIcon Symbol="Previous24" FontSize="14"/>
             </ui:Button>
 
             <!-- Oynat / Durdur -->
-            <ui:Button Appearance="Transparent" Padding="4,0" Foreground="White"
+            <ui:Button Appearance="Transparent" Padding="4,0" Foreground="{Binding ForegroundColor}"
                        Command="{Binding PlayPauseMediaCommand}" Margin="0,0,8,0">
                 <ui:SymbolIcon Symbol="{Binding CurrentMedia.PlayPauseIcon}" FontSize="16"/>
             </ui:Button>
 
             <!-- Sonraki -->
-            <ui:Button Appearance="Transparent" Padding="4,0" Foreground="White"
+            <ui:Button Appearance="Transparent" Padding="4,0" Foreground="{Binding ForegroundColor}"
                        Command="{Binding NextMediaCommand}" Margin="0,0,12,0">
                 <ui:SymbolIcon Symbol="Next24" FontSize="14"/>
             </ui:Button>
@@ -708,7 +721,7 @@
                 </StackPanel.Style>
                 
                 <TextBlock Text="{Binding CurrentMedia.Title}"
-                           FontWeight="SemiBold" FontSize="12"
+                           FontWeight="SemiBold" FontSize="12" Foreground="{Binding ForegroundColor}"
                            Margin="0,0,4,0" TextTrimming="CharacterEllipsis"
                            MaxWidth="150" VerticalAlignment="Center"/>
                 <TextBlock Text="-" FontSize="12" Foreground="#888888"
@@ -849,6 +862,12 @@
                             <DropShadowEffect BlurRadius="4" ShadowDepth="1" Opacity="0.8" Color="Black"/>
                         </Setter.Value>
                     </Setter>
+                    <Style.Triggers>
+                        <!-- Koyu yazıda siyah gölge harfleri bulandırır -->
+                        <DataTrigger Binding="{Binding ForegroundColor}" Value="#1A1A1A">
+                            <Setter Property="Effect" Value="{x:Null}"/>
+                        </DataTrigger>
+                    </Style.Triggers>
                 </Style>
                 <Style TargetType="ui:SymbolIcon">
                     <Setter Property="Foreground" Value="White"/>
@@ -857,6 +876,12 @@
                             <DropShadowEffect BlurRadius="4" ShadowDepth="1" Opacity="0.8" Color="Black"/>
                         </Setter.Value>
                     </Setter>
+                    <Style.Triggers>
+                        <!-- Koyu yazıda siyah gölge harfleri bulandırır -->
+                        <DataTrigger Binding="{Binding ForegroundColor}" Value="#1A1A1A">
+                            <Setter Property="Effect" Value="{x:Null}"/>
+                        </DataTrigger>
+                    </Style.Triggers>
                 </Style>
             </Grid.Resources>
             <Grid.ColumnDefinitions>
@@ -866,8 +891,11 @@
 
             <!-- LEFT: Logo and Active Window Title only -->
             <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Left" Margin="10,0">
-                <ui:SymbolIcon Symbol="Grid24" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0" ToolTip="Başlat"/>
-                <TextBlock Text="{Binding ActiveWindowTitle, NotifyOnTargetUpdated=True}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="250" ToolTip="Aktif Pencere">
+                <Button Style="{StaticResource TrayBtn}" Margin="-7,0,3,0" ToolTip="Başlat"
+                        AutomationProperties.Name="Başlat" Click="StartMenu_Click">
+                    <ui:SymbolIcon Symbol="Grid24" FontSize="16" Foreground="{Binding ForegroundColor}"/>
+                </Button>
+                <TextBlock Foreground="{Binding ForegroundColor}" Text="{Binding ActiveWindowTitle, NotifyOnTargetUpdated=True}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="250" ToolTip="Aktif Pencere">
                     <TextBlock.Triggers>
                         <EventTrigger RoutedEvent="Binding.TargetUpdated">
                             <BeginStoryboard>
@@ -886,8 +914,8 @@
 
                 <!-- Volume Level (No popup, just display) -->
                 <Rectangle Width="1" Height="14" Fill="#25FFFFFF" Margin="15,0,10,0" VerticalAlignment="Center"/>
-                <ui:SymbolIcon Symbol="{Binding VolumeIcon}" FontSize="15" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="Ses Seviyesi"/>
-                <TextBlock Text="{Binding VolumeLevel, StringFormat='{}%{0}'}" FontSize="12.5" VerticalAlignment="Center" ToolTip="Ses Seviyesi"/>
+                <ui:SymbolIcon Foreground="{Binding ForegroundColor}" Symbol="{Binding VolumeIcon}" FontSize="15" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="Ses Seviyesi"/>
+                <TextBlock Foreground="{Binding ForegroundColor}" Text="{Binding VolumeLevel, StringFormat='{}%{0}'}" FontSize="12.5" VerticalAlignment="Center" ToolTip="Ses Seviyesi"/>
             </StackPanel>
 
             <!-- RIGHT: Tray Icons, Date, Time -->
@@ -898,21 +926,21 @@
                 <Button Style="{StaticResource TrayBtn}" Margin="0,0,1,0"
                         Command="{Binding OpenTaskViewCommand}" ToolTip="Görev Görünümü"
                         Visibility="{Binding Settings.ShowTaskView, Converter={StaticResource BoolToVis}}">
-                    <ui:SymbolIcon Symbol="TabDesktop24" FontSize="15" Foreground="White"/>
+                    <ui:SymbolIcon Symbol="TabDesktop24" FontSize="15" Foreground="{Binding ForegroundColor}"/>
                 </Button>
 
                 <!-- Virtual Desktops -->
                 <Button Style="{StaticResource TrayBtn}" Margin="0,0,1,0"
                         Command="{Binding OpenVirtualDesktopsCommand}" ToolTip="Sanal Masaüstleri"
                         Visibility="{Binding Settings.ShowTaskView, Converter={StaticResource BoolToVis}}">
-                    <ui:SymbolIcon Symbol="DesktopFlow24" FontSize="15" Foreground="White"/>
+                    <ui:SymbolIcon Symbol="DesktopFlow24" FontSize="15" Foreground="{Binding ForegroundColor}"/>
                 </Button>
 
                 <!-- Screenshot -->
                 <Button Style="{StaticResource TrayBtn}" Margin="0,0,6,0"
                         Command="{Binding TakeScreenshotCommand}" ToolTip="Ekran Görüntüsü"
                         Visibility="{Binding Settings.ShowScreenshot, Converter={StaticResource BoolToVis}}">
-                    <ui:SymbolIcon Symbol="Screenshot24" FontSize="15" Foreground="White"/>
+                    <ui:SymbolIcon Symbol="Screenshot24" FontSize="15" Foreground="{Binding ForegroundColor}"/>
                 </Button>
 
                 <!-- Separator -->
@@ -934,7 +962,7 @@
                             </Style.Triggers>
                         </Style>
                     </ToggleButton.Style>
-                    <ui:SymbolIcon Symbol="Bluetooth24" FontSize="15" Foreground="White"/>
+                    <ui:SymbolIcon Symbol="Bluetooth24" FontSize="15" Foreground="{Binding ForegroundColor}"/>
                 </ToggleButton>
                 <!-- Bluetooth Popup visibility tied to button -->
                 <Popup IsOpen="{Binding IsChecked, ElementName=BtnBluetooth}" StaysOpen="False"
@@ -982,7 +1010,7 @@
                 <ToggleButton x:Name="BtnWifi" Style="{StaticResource TrayToggleBtn}" Margin="0,0,4,0"
                               ToolTip="{Binding NetworkName}" IsHitTestVisible="{Binding HasWifi}"
                               Visibility="{Binding Settings.ShowWifi, Converter={StaticResource BoolToVis}}">
-                    <ui:SymbolIcon Symbol="{Binding CurrentNetworkIcon}" FontSize="15" Foreground="White"/>
+                    <ui:SymbolIcon Symbol="{Binding CurrentNetworkIcon}" FontSize="15" Foreground="{Binding ForegroundColor}"/>
                 </ToggleButton>
                 <Popup IsOpen="{Binding IsChecked, ElementName=BtnWifi}" Closed="PopupWifi_Closed"
                        StaysOpen="False" PlacementTarget="{Binding ElementName=BtnWifi}"
@@ -1162,12 +1190,12 @@
                         <ui:SymbolIcon Symbol="{Binding Battery.Icon}" FontSize="15">
                             <ui:SymbolIcon.Style>
                                 <Style TargetType="ui:SymbolIcon">
-                                    <Setter Property="Foreground" Value="White"/>
+                                    <Setter Property="Foreground" Value="{Binding ForegroundColor}"/>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding Battery.IsCharging}" Value="True">
                                             <Setter Property="Foreground" Value="#34C759"/>
                                         </DataTrigger>
-                                        <DataTrigger Binding="{Binding Battery.Level}" Value="10">
+                                        <DataTrigger Binding="{Binding Battery.IsLow}" Value="True">
                                             <Setter Property="Foreground" Value="#FF3B30"/>
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -1229,16 +1257,16 @@
                         <SolidColorBrush Color="White" Opacity="{Binding Settings.WeatherOpacity}" />
                     </Border.Background>
                     <StackPanel Orientation="Horizontal">
-                        <ui:SymbolIcon Symbol="{Binding WeatherIcon}" FontSize="16" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="White"/>
-                        <TextBlock Text="{Binding WeatherCondition}" FontSize="12.5" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="White"/>
+                        <ui:SymbolIcon Symbol="{Binding WeatherIcon}" FontSize="16" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{Binding ForegroundColor}"/>
+                        <TextBlock Text="{Binding WeatherCondition}" FontSize="12.5" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{Binding ForegroundColor}"/>
                     </StackPanel>
                 </Border>
 
                 <!-- Date and Time -->
                 <ToggleButton x:Name="BtnCalendar" Style="{StaticResource TrayToggleBtn}" Margin="4,0,6,0">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding CurrentDate}" FontSize="12" Foreground="White" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                        <TextBlock Text="{Binding CurrentTime}" FontWeight="Bold" FontSize="13.5" Foreground="White" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding CurrentDate}" FontSize="12" Foreground="{Binding ForegroundColor}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding CurrentTime}" FontWeight="Bold" FontSize="13.5" Foreground="{Binding ForegroundColor}" VerticalAlignment="Center"/>
                     </StackPanel>
                 </ToggleButton>
                 <Popup x:Name="CalendarPopup" IsOpen="{Binding IsChecked, ElementName=BtnCalendar}" StaysOpen="False"

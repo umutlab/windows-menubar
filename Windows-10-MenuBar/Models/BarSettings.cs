@@ -19,6 +19,8 @@ public partial class BarSettings : ObservableObject
     [ObservableProperty] private bool _hideOnFullscreen = true;
     [ObservableProperty] private bool _use24HourClock = true;
     [ObservableProperty] private bool _startWithWindows = false;
+    [ObservableProperty] private bool _startupInitialized = false; // ilk açılışta otomatik başlatma bir kez etkinleştirilir
+    [ObservableProperty] private bool _hideTaskbar = true;         // Uygulama açıkken Windows görev çubuğunu gizle
 
     // ── Scheduled Theme ──
     [ObservableProperty] private bool _enableScheduledTheme = false;
